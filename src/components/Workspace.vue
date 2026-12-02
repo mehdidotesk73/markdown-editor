@@ -13,6 +13,8 @@ import { edgeOf, editorLineAt, previewTopOf, scrollFor, segmentAtLine, wordFract
 import { editorMetrics, editorWordBoxes, previewAnchors, previewWordBoxes } from '../lib/scrollSyncDom'
 import { FolderOpen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plug } from '@lucide/vue'
 import { previewZoom, ZOOM, DEFAULT_ZOOM } from '../lib/previewZoom'
+import { findMatches, matchFrom, stepMatch, replacementAt, replaceAll, type FindOptions } from '../lib/find'
+import FindBar from './FindBar.vue'
 import UiSlider from './ui/UiSlider.vue'
 import { useFocusShadow } from '../lib/focus/useFocusShadow'
 
@@ -63,7 +65,7 @@ function togglePreview() {
   if (!layout.value.preview) layout.value.editor = true
 }
 
-defineExpose({ toggleEditor, togglePreview, layout })
+defineExpose({ toggleEditor, togglePreview, layout, openFind })
 
 const both = computed(() => layout.value.editor && layout.value.preview)
 const gridColumns = computed(() => {
@@ -218,6 +220,7 @@ function syncPreview() {
 
 function syncScroll() {
   const ta = textarea.value
+  if (findLayer.value && ta) findLayer.value.scrollTop = ta.scrollTop
   if (!ta || restoring) return
   saveView(props.tab.id, { editorTop: ta.scrollTop })
   syncPreview()
@@ -233,6 +236,158 @@ watch([textarea, preview], ([ta, pv], [oldTa, oldPv]) => {
   if ((ta && !oldTa) || (pv && !oldPv)) void restoreView()
 })
 
+// ---- find and replace (lib/find.ts) ------------------------------------------
+//
+// Ctrl/⌘+F opens the bar, Ctrl/⌘+H opens it with replace (App.vue routes the
+// keys here). A textarea can't colour parts of its text, so the matches are
+// drawn on a layer behind it — same font, padding, width and scroll — and show
+// through the transparent textarea. Each match also gets a tick beside the
+// scrollbar. Replacing goes through execCommand, so Ctrl+Z undoes it.
+
+const findOpen = ref(false)
+const showReplace = ref(false)
+const findQuery = ref('')
+const replacement = ref('')
+const findOpts = ref<FindOptions>({ caseSensitive: false, wholeWord: false, regex: false })
+const findBar = ref<InstanceType<typeof FindBar>>()
+const findLayer = ref<HTMLElement>()
+const current = ref(-1)
+const findNote = ref('')
+/** Where to look from when the matches change: the cursor, or the match last shown. */
+let anchor = 0
+
+const found = computed(() =>
+  findOpen.value ? findMatches(props.tab.content, findQuery.value, findOpts.value) : { matches: [] },
+)
+const matches = computed(() => found.value.matches)
+
+watch(matches, (m) => (current.value = matchFrom(m, anchor)))
+
+function openFind(withReplace: boolean) {
+  if (!layout.value.editor) toggleEditor()
+  const ta = textarea.value
+  const picked = ta ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ''
+  if (picked && !picked.includes('\n')) findQuery.value = picked // search for the selection
+  anchor = ta?.selectionStart ?? 0
+  showReplace.value = withReplace
+  findOpen.value = true
+  void findBar.value?.focus(withReplace && findQuery.value ? 'replace' : 'find')
+  // The bar may only now exist: focus once it does.
+  void nextTick(() => findBar.value?.focus(withReplace && findQuery.value ? 'replace' : 'find'))
+}
+
+function closeFind() {
+  findOpen.value = false
+  const ta = textarea.value
+  const m = matches.value[current.value]
+  ta?.focus({ preventScroll: true })
+  if (ta && m) ta.setSelectionRange(m.start, m.end) // leave the last match selected, like VS Code
+}
+
+/** Select match i in the editor (without taking focus from the bar) and scroll it into view. */
+function show(i: number) {
+  current.value = i
+  const m = matches.value[i]
+  const ta = textarea.value
+  if (!m || !ta) return
+  anchor = m.start
+  ta.setSelectionRange(m.start, m.end)
+  void nextTick(() => {
+    const mark = findLayer.value?.querySelector<HTMLElement>('mark.cur')
+    if (!mark) return
+    const top = mark.offsetTop
+    if (top < ta.scrollTop + 40 || top > ta.scrollTop + ta.clientHeight - 60) ta.scrollTop = Math.max(0, top - ta.clientHeight / 3)
+  })
+}
+const findNext = () => show(stepMatch(matches.value.length, current.value, 1))
+const findPrev = () => show(stepMatch(matches.value.length, current.value, -1))
+
+/** Put `text` in place of [from, to) as one undoable edit. */
+function edit(from: number, to: number, text: string) {
+  const ta = textarea.value
+  if (!ta) return
+  const top = ta.scrollTop
+  ta.focus({ preventScroll: true })
+  ta.setSelectionRange(from, to)
+  const ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete')
+  if (!ok) ta.setRangeText(text, from, to, 'end')
+  props.tab.content = ta.value
+  ta.scrollTop = top
+}
+
+/** Replace the current match, then go on to the next one. */
+function replaceNext() {
+  const m = matches.value[current.value]
+  const ta = textarea.value
+  if (!m || !ta) return
+  const text = replacementAt(ta.value, m, findQuery.value, replacement.value, findOpts.value)
+  anchor = m.start + text.length // the next match is looked for after what was just put in
+  edit(m.start, m.end, text)
+  void findBar.value?.focus('replace')
+  void nextTick(() => current.value >= 0 && show(current.value))
+}
+
+function replaceEvery() {
+  const ta = textarea.value
+  if (!ta) return
+  const r = replaceAll(ta.value, findQuery.value, replacement.value, findOpts.value)
+  if (!r.count) return
+  edit(0, ta.value.length, r.text) // one step on the undo stack
+  ta.setSelectionRange(0, 0)
+  findNote.value = `Replaced ${r.count.toLocaleString()}`
+  setTimeout(() => (findNote.value = ''), 2500)
+  void findBar.value?.focus('replace')
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** The layer behind the editor: the same text, invisible, with each match marked. */
+const layerHtml = computed(() => {
+  if (!findOpen.value || !matches.value.length) return ''
+  const text = props.tab.content
+  let out = ''
+  let at = 0
+  matches.value.forEach((m, i) => {
+    out += escapeHtml(text.slice(at, m.start)) + `<mark${i === current.value ? ' class="cur"' : ''}>${escapeHtml(text.slice(m.start, m.end))}</mark>`
+    at = m.end
+  })
+  return out + escapeHtml(text.slice(at)) + '\n'
+})
+
+// The layer wraps exactly like the editor only at the same width (the textarea's, without its scrollbar).
+const layerWidth = ref(0)
+let layerRo: ResizeObserver | undefined
+watch(textarea, (ta) => {
+  layerRo?.disconnect()
+  if (!ta) return
+  layerRo = new ResizeObserver(() => (layerWidth.value = ta.clientWidth))
+  layerRo.observe(ta)
+  layerWidth.value = ta.clientWidth
+})
+
+/** Ticks beside the scrollbar: where each match sits in the whole text, as a fraction of its height. */
+const ticks = ref<{ at: number; cur: boolean }[]>([])
+watch(
+  [layerHtml, layerWidth],
+  () => {
+    const layer = findLayer.value
+    const ta = textarea.value
+    if (!layer || !ta || !layerHtml.value) return void (ticks.value = [])
+    layer.scrollTop = ta.scrollTop
+    const height = ta.scrollHeight || 1
+    const seen = new Map<number, { at: number; cur: boolean }>()
+    layer.querySelectorAll<HTMLElement>('mark').forEach((mk) => {
+      const at = Math.min(1, (mk.offsetTop + mk.offsetHeight / 2) / height)
+      const key = Math.round(at * 400) // one tick per few pixels is plenty
+      const cur = mk.classList.contains('cur')
+      if (!seen.has(key) || cur) seen.set(key, { at, cur })
+    })
+    ticks.value = [...seen.values()]
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(() => layerRo?.disconnect())
 onBeforeUnmount(endDrag)
 </script>
 
@@ -274,6 +429,33 @@ onBeforeUnmount(endDrag)
             @click="toggleEditor"
           />
         </header>
+        <FindBar
+          v-if="findOpen"
+          ref="findBar"
+          v-model:query="findQuery"
+          v-model:replacement="replacement"
+          v-model:opts="findOpts"
+          v-model:show-replace="showReplace"
+          :count="matches.length"
+          :current="current"
+          :error="found.error"
+          :note="findNote"
+          @next="findNext"
+          @prev="findPrev"
+          @replace="replaceNext"
+          @replace-all="replaceEvery"
+          @close="closeFind"
+        />
+        <div class="source-wrap">
+        <!-- Find highlights, drawn behind the (transparent) editor. -->
+        <div
+          v-if="findOpen && layerHtml"
+          ref="findLayer"
+          class="source find-layer"
+          aria-hidden="true"
+          :style="{ width: `${layerWidth}px` }"
+          v-html="layerHtml"
+        />
         <textarea
           ref="textarea"
           class="source"
@@ -288,6 +470,10 @@ onBeforeUnmount(endDrag)
           @keydown="onKeydown"
           @scroll="syncScroll"
         />
+        <div v-if="findOpen && ticks.length" class="find-ticks" aria-hidden="true">
+          <span v-for="(t, i) in ticks" :key="i" :class="{ cur: t.cur }" :style="{ top: `${(t.at * 100).toFixed(2)}%` }" />
+        </div>
+        </div>
       </div>
       <button v-else class="rail" title="Show editor" aria-label="Show editor" @click="toggleEditor">
         <PanelLeftOpen class="rail-icon" aria-hidden="true" />
@@ -446,6 +632,63 @@ onBeforeUnmount(endDrag)
   color: var(--paper-muted);
 }
 
+/* The editor sits over its find-highlight layer, so its own fill is transparent. */
+.source-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--paper-bg);
+}
+.source-wrap > textarea.source {
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+.source-wrap > .find-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+  z-index: 0;
+}
+.find-layer :deep(mark) {
+  color: transparent;
+  background: var(--find-hit);
+  border-radius: 2px;
+}
+.find-layer :deep(mark.cur) {
+  background: var(--find-current);
+  box-shadow: 0 0 0 1px var(--find-current-edge);
+}
+/* One tick per match beside the scrollbar; the current one stronger. */
+.find-ticks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0.55rem;
+  pointer-events: none;
+  z-index: 2;
+}
+.find-ticks span {
+  position: absolute;
+  right: 1px;
+  width: 0.45rem;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--find-tick);
+}
+.find-ticks span.cur {
+  height: 3px;
+  background: var(--find-current-edge);
+}
 .source {
   flex: 1;
   width: 100%;
