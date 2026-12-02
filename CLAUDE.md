@@ -39,6 +39,15 @@ UI structure:
   `min(100%, Npx × var(--zoom))`; `--zoom` is set on the preview's `.md-body` (1 elsewhere). The user chose a low-profile slider (like
   ReUI's) over − / dropdown / +. **Sliders go through `components/ui/UiSlider.vue`** (hairline track, filled
   part, small round thumb, value beside it, tokens only).
+  **Find / replace** (`FindBar.vue` + `lib/find.ts`, tested): Ctrl/⌘+F opens the bar over the editor and Ctrl/⌘+H
+  (or ⌘⌥F — ⌘H hides the app on a Mac) opens it with replace — both instead of the browser's own (App.vue routes
+  the keys to `openFind`). Match case / whole word / regex toggles, "n of N", Enter / Shift+Enter, Esc closes
+  (leaving the match selected). A Replace toggle expands a second row: Replace (this match, then the next) and
+  All. Every replace goes through `execCommand`, so Ctrl+Z undoes it (Replace all is one step). A textarea can't
+  colour parts of its text, so matches are drawn on a layer behind it (`.find-layer`: same class/font/padding,
+  width = the textarea's `clientWidth`, scroll kept level) and show through the transparent textarea; each
+  match also gets a tick beside the scrollbar (`--find-*` tokens). The layer shares the `source` class — scope
+  editor-only rules to `textarea.source` (an unscoped rule once laid the two out side by side).
   Each tab remembers its cursor/selection and both panes' scroll (`lib/tabView.ts`, localStorage
   `md-editor:views`, pruned on close), so switching tabs or reloading returns to where you were.
 - **Empty state** — Open a file / New file, shown when no tabs are open.
@@ -290,6 +299,7 @@ src/
     diagram.ts             Mermaid: lazy load, preview drawing (cached), PDF SVG (flattened styles)
     pdfFont.ts             the PDF body font preference (Sans / Serif / Mono)
     previewZoom.ts         the preview's zoom steps + remembered choice (tested)
+    find.ts                find / replace: matches (plain, whole word, regex), stepping, replacements (pure; tested)
     scrollSync.ts          editor ⇄ preview scroll: lines → blocks → word fraction, synced at the middles (pure; tested)
     scrollSyncDom.ts       its measuring: editor line/word boxes (mirror), preview blocks and words (Ranges)
     tabView.ts             per-tab cursor + scroll positions, restored on tab switch / reload (tested)
@@ -304,6 +314,7 @@ src/
   components/
     Workspace.vue          editor + preview panes, collapse rails, draggable divider, scroll sync
     TabBar.vue             matte tab bar: flat bar + springing fill under the active tab
+    FindBar.vue            the editor's find / replace bar (Ctrl/⌘+F, Ctrl/⌘+H)
     FocusControls.vue      Focus button (top right of Preview header) + dropdown panel: on/off,
                            scale, decay, lag, counter
     HelpModal.vue          renders docs/concepts/*.md into the Help modal

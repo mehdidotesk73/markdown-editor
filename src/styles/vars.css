@@ -21,6 +21,11 @@
   --alert-important: #b29ad8;
   --alert-warning: #d6b06a;
   --alert-caution: #e58a7e;
+  /* Find in the editor: every match, the current one, its edge, and the scrollbar ticks. */
+  --find-hit: color-mix(in srgb, var(--accent-blue) 22%, transparent);
+  --find-current: color-mix(in srgb, var(--accent-blue) 42%, transparent);
+  --find-current-edge: var(--accent-blue);
+  --find-tick: color-mix(in srgb, var(--paper-text) 45%, transparent);
   /* Code highlighting (Shiki's css-variables theme; lib/highlight.ts). Muted, one hue per job. */
   --code-foreground: var(--paper-text);
   --code-token-keyword: #c79bd6;

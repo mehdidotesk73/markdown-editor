@@ -402,6 +402,10 @@ look wrong in a shot taken <0.25 s later. Wait out the transition before judging
 
 ## Version History
 
+### v0.18.0 — 2026-12-02
+- **Added:** Find and replace in the editor, instead of the browser's: Ctrl/⌘+F, Ctrl/⌘+H (⌘⌥F on a Mac). Match case, whole word, regex ($1 groups in replacements), "n of N", Enter / Shift+Enter; a Replace toggle expands Replace (next) and All, both undoable (Replace all in one step). Every match is highlighted — on a layer behind the transparent textarea, which can't colour its own text — and ticked beside the scrollbar
+- **Gotcha:** the highlight layer reuses the editor's `source` class for identical wrapping, so an editor-only rule written as `.source-wrap > .source` hit the layer too and laid the two out side by side; scope those to `textarea.source`
+
 ### v0.17.0 — 2026-11-25
 - **Added:** Reorder tabs by dragging (mouse / pen): the tab follows the pointer on a raised matte fill, the tabs it passes slide one slot aside, and the order is kept across reloads. Ctrl/⌘+Shift+← / → moves the focused tab. Swap point: once the gap left behind is wider than what's still showing of the tab being covered (its front edge past that tab's middle) — the user's rule; the first version waited for centre past centre, which felt late and jumpy with wide tabs. A press only becomes a drag after 5px, so a click still picks the tab; touch is left alone so a swipe still scrolls a long tab bar
 

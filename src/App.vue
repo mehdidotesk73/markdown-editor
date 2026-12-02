@@ -168,7 +168,12 @@ function onKey(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey
   if (!mod) return
   const k = e.key.toLowerCase()
-  if (k === 's') {
+  if ((k === 'f' || k === 'h') && active.value) {
+    // The app's own find / replace instead of the browser's (⌘⌥F too, as ⌘H hides the app on a Mac).
+    e.preventDefault()
+    if (!workspace.value) return
+    workspace.value.openFind(k === 'h' || e.altKey)
+  } else if (k === 's') {
     e.preventDefault()
     void onSave(e.shiftKey)
   } else if (k === 'o') {
