@@ -402,6 +402,10 @@ look wrong in a shot taken <0.25 s later. Wait out the transition before judging
 
 ## Version History
 
+### v0.19.0 — 2026-12-04
+- **Added:** A Contents panel left of the editor, collapsed to a rail by default: every heading (read from the same tree the preview renders), nested under the nearest higher-level heading, with guide lines. Clicking a heading makes its line the editor's top line, cursor at its start; the preview follows
+- **Fixed in passing:** the editor ⇄ preview divider measured its split across the whole pane area; with a column to the left it now measures across the two panes only
+
 ### v0.18.0 — 2026-12-02
 - **Added:** Find and replace in the editor, instead of the browser's: Ctrl/⌘+F, Ctrl/⌘+H (⌘⌥F on a Mac). Match case, whole word, regex ($1 groups in replacements), "n of N", Enter / Shift+Enter; a Replace toggle expands Replace (next) and All, both undoable (Replace all in one step). Every match is highlighted — on a layer behind the transparent textarea, which can't colour its own text — and ticked beside the scrollbar
 - **Gotcha:** the highlight layer reuses the editor's `source` class for identical wrapping, so an editor-only rule written as `.source-wrap > .source` hit the layer too and laid the two out side by side; scope those to `textarea.source`

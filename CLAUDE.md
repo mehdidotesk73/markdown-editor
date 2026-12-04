@@ -20,6 +20,14 @@ UI structure:
   its front edge past that tab's middle (the user's rule; centre-past-centre felt late for wide tabs) —
   or Ctrl/⌘+Shift+← / → on a focused tab; the order is kept
   across reloads (`move()` in `useTabs.ts`, `lib/tabOrder.ts` tested).
+- **Contents panel** (left of the editor; `ContentsPanel.vue` + `lib/toc.ts`, tested) — collapsed to a rail by
+  default (`layout.contents`, remembered with the layout). Lists every heading from the same tree the preview
+  renders (setext too; a `#` in code isn't one), each nested under the nearest higher-level heading above it,
+  indented with a faint guide line per level. Clicking one makes its line the editor's **top line** (scrollTop =
+  that line's measured top − the editor's top padding) with the cursor at its start; the preview follows.
+  Its rows are plain text links (an outline, not chrome), so they're styled in place rather than `UiButton`s.
+  The grid's first two tracks are the contents column and a gap, so the editor ⇄ preview divider measures across
+  the two panes only.
 - **Workspace** (`Workspace.vue`) — markdown source (left) and rendered preview (right),
   with a draggable divider. Either pane collapses to a thin rail: editor collapsed = read
   focus, preview collapsed = edit focus. Always side by side (left/right), even on a phone.
@@ -299,6 +307,7 @@ src/
     diagram.ts             Mermaid: lazy load, preview drawing (cached), PDF SVG (flattened styles)
     pdfFont.ts             the PDF body font preference (Sans / Serif / Mono)
     previewZoom.ts         the preview's zoom steps + remembered choice (tested)
+    toc.ts                 contents panel: headings from the parsed tree, nested by level, flattened with depth (pure; tested)
     find.ts                find / replace: matches (plain, whole word, regex), stepping, replacements (pure; tested)
     scrollSync.ts          editor ⇄ preview scroll: lines → blocks → word fraction, synced at the middles (pure; tested)
     scrollSyncDom.ts       its measuring: editor line/word boxes (mirror), preview blocks and words (Ranges)
@@ -314,6 +323,7 @@ src/
   components/
     Workspace.vue          editor + preview panes, collapse rails, draggable divider, scroll sync
     TabBar.vue             matte tab bar: flat bar + springing fill under the active tab
+    ContentsPanel.vue      the contents list (headings, nested; click → that line at the editor's top)
     FindBar.vue            the editor's find / replace bar (Ctrl/⌘+F, Ctrl/⌘+H)
     FocusControls.vue      Focus button (top right of Preview header) + dropdown panel: on/off,
                            scale, decay, lag, counter

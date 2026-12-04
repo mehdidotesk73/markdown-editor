@@ -11,10 +11,12 @@ import { indentEdit } from '../lib/indent'
 import { getView, saveView, clampSelection } from '../lib/tabView'
 import { edgeOf, editorLineAt, previewTopOf, scrollFor, segmentAtLine, wordFractionAt, wordMiddleAt } from '../lib/scrollSync'
 import { editorMetrics, editorWordBoxes, previewAnchors, previewWordBoxes } from '../lib/scrollSyncDom'
-import { FolderOpen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plug } from '@lucide/vue'
+import { FolderOpen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plug, TableOfContents } from '@lucide/vue'
 import { previewZoom, ZOOM, DEFAULT_ZOOM } from '../lib/previewZoom'
 import { findMatches, matchFrom, stepMatch, replacementAt, replaceAll, type FindOptions } from '../lib/find'
 import FindBar from './FindBar.vue'
+import ContentsPanel from './ContentsPanel.vue'
+import { headingsOf, tocTree, tocRows } from '../lib/toc'
 import UiSlider from './ui/UiSlider.vue'
 import { useFocusShadow } from '../lib/focus/useFocusShadow'
 
@@ -30,6 +32,8 @@ defineEmits<{ (e: 'reconnect'): void; (e: 'relink'): void }>()
 
 const LAYOUT_KEY = 'md-editor:layout'
 interface Layout {
+  /** The contents panel, left of the editor (collapsed to a rail by default). */
+  contents?: boolean
   editor: boolean
   preview: boolean
   split: number // editor's share of the width, 0.2 – 0.8
@@ -41,7 +45,7 @@ function loadLayout(): Layout {
   } catch {
     /* first visit, or storage blocked */
   }
-  return { editor: true, preview: true, split: 0.5 }
+  return { contents: false, editor: true, preview: true, split: 0.5 }
 }
 const layout = ref<Layout>(loadLayout())
 watch(
@@ -60,6 +64,9 @@ function toggleEditor() {
   layout.value.editor = !layout.value.editor
   if (!layout.value.editor) layout.value.preview = true
 }
+function toggleContents() {
+  layout.value.contents = !layout.value.contents
+}
 function togglePreview() {
   layout.value.preview = !layout.value.preview
   if (!layout.value.preview) layout.value.editor = true
@@ -70,8 +77,10 @@ defineExpose({ toggleEditor, togglePreview, layout, openFind })
 const both = computed(() => layout.value.editor && layout.value.preview)
 const gridColumns = computed(() => {
   const l = layout.value
-  if (both.value) return `minmax(0, ${l.split}fr) auto minmax(0, ${1 - l.split}fr)`
-  return l.editor ? 'minmax(0, 1fr) auto var(--rail)' : 'var(--rail) auto minmax(0, 1fr)'
+  // The contents panel (or its rail) and a gap come first.
+  const contents = `${l.contents ? 'var(--contents-w)' : 'var(--rail)'} 0.5rem `
+  if (both.value) return contents + `minmax(0, ${l.split}fr) auto minmax(0, ${1 - l.split}fr)`
+  return contents + (l.editor ? 'minmax(0, 1fr) auto var(--rail)' : 'var(--rail) auto minmax(0, 1fr)')
 })
 
 // ---- draggable divider -----------------------------------------------------
@@ -85,8 +94,11 @@ function startDrag(e: PointerEvent) {
 }
 function onDrag(e: PointerEvent) {
   if (!dragging.value || !root.value) return
-  const r = root.value.getBoundingClientRect()
-  const ratio = (e.clientX - r.left) / r.width
+  // Across the editor and preview only — the contents column sits to their left.
+  const ed = root.value.querySelector('.editor-pane')?.getBoundingClientRect()
+  const pv = root.value.querySelector('.preview-pane')?.getBoundingClientRect()
+  if (!ed || !pv) return
+  const ratio = (e.clientX - ed.left) / (pv.right - ed.left)
   layout.value.split = Math.min(0.8, Math.max(0.2, ratio))
 }
 function endDrag() {
@@ -235,6 +247,27 @@ watch(() => props.tab.id, () => void restoreView(), { immediate: true })
 watch([textarea, preview], ([ta, pv], [oldTa, oldPv]) => {
   if ((ta && !oldTa) || (pv && !oldPv)) void restoreView()
 })
+
+// ---- contents panel (lib/toc.ts) ---------------------------------------------
+//
+// Every heading, nested under the nearest higher-level one. Clicking a heading
+// scrolls the editor so its line is the top line (where the first line sits at
+// the very top), with the cursor at its start; the preview follows as usual.
+
+const tocList = computed(() => (layout.value.contents ? tocRows(tocTree(headingsOf(props.tab.content))) : []))
+
+async function goToLine(line: number) {
+  if (!layout.value.editor) toggleEditor()
+  await nextTick()
+  const ta = textarea.value
+  if (!ta) return
+  const start = ta.value.split('\n').slice(0, line).reduce((n, l) => n + l.length + 1, 0)
+  ta.focus({ preventScroll: true })
+  ta.setSelectionRange(start, start) // before scrolling: moving the cursor can scroll on its own
+  const top = editorMetrics(ta).tops[line] ?? 0
+  ta.scrollTop = top - parseFloat(getComputedStyle(ta).paddingTop)
+  rememberSelection()
+}
 
 // ---- find and replace (lib/find.ts) ------------------------------------------
 //
@@ -416,6 +449,21 @@ onBeforeUnmount(endDrag)
       :class="{ dragging, 'editor-closed': !layout.editor, 'preview-closed': !layout.preview }"
       :style="{ '--cols': gridColumns }"
     >
+      <!-- Contents -->
+      <div v-if="layout.contents" class="pane contents-pane">
+        <header class="pane-head">
+          <span class="pane-title">Contents</span>
+          <span class="pane-meta">{{ tocList.length || '' }}</span>
+          <UiButton size="compact" :icon-left="PanelLeftClose" aria-label="Collapse contents" title="Collapse contents" @click="toggleContents" />
+        </header>
+        <ContentsPanel :rows="tocList" @go="goToLine" />
+      </div>
+      <button v-else class="rail" title="Show contents" aria-label="Show contents" @click="toggleContents">
+        <TableOfContents class="rail-icon" aria-hidden="true" />
+        <span class="rail-label">Contents</span>
+      </button>
+      <span aria-hidden="true" />
+
       <!-- Editor -->
       <div v-if="layout.editor" class="pane editor-pane">
         <header class="pane-head">
@@ -761,6 +809,9 @@ onBeforeUnmount(endDrag)
   display: none;
 }
 
+.panes {
+  --contents-w: clamp(10rem, 18vw, 16rem);
+}
 .rail {
   display: flex;
   flex-direction: column;
