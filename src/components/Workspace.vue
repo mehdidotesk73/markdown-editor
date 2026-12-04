@@ -554,7 +554,7 @@ onBeforeUnmount(endDrag)
         />
         <textarea
           ref="textarea"
-          class="source"
+          class="source thin-scroll"
           :value="tab.content"
           spellcheck="true"
           placeholder="# Start writing…"
@@ -616,7 +616,7 @@ onBeforeUnmount(endDrag)
         </header>
         <div
           ref="preview"
-          class="preview-scroll"
+          class="preview-scroll thin-scroll"
           tabindex="-1"
           @scroll="onPreviewScroll"
         >
@@ -768,14 +768,14 @@ onBeforeUnmount(endDrag)
   top: 0;
   right: 0;
   bottom: 0;
-  width: 0.55rem;
+  width: 10px; /* the scrollbar's gutter (.thin-scroll) */
   pointer-events: none;
   z-index: 2;
 }
 .find-ticks span {
   position: absolute;
   right: 1px;
-  width: 0.45rem;
+  width: 8px;
   height: 2px;
   margin-top: -1px;
   border-radius: 1px;

@@ -26,6 +26,9 @@
   --find-current: color-mix(in srgb, var(--accent-blue) 42%, transparent);
   --find-current-edge: var(--accent-blue);
   --find-tick: color-mix(in srgb, var(--paper-text) 45%, transparent);
+  /* Minimal scrollbars (.thin-scroll): a slim rounded thumb, no track, no arrows. */
+  --scroll-thumb: color-mix(in srgb, var(--paper-text) 18%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--paper-text) 34%, transparent);
   /* Code highlighting (Shiki's css-variables theme; lib/highlight.ts). Muted, one hue per job. */
   --code-foreground: var(--paper-text);
   --code-token-keyword: #c79bd6;
@@ -465,3 +468,38 @@ a:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Minimal scrollbars, like shadcn's scroll area: a slim rounded thumb that
+   darkens on hover, no track and no arrow buttons. Native scrolling, so wheel,
+   keys, touch and dragging the thumb all behave as usual. Chromium / Safari
+   style the ::-webkit-scrollbar parts (used only while scrollbar-width and
+   scrollbar-color are unset); Firefox gets the standard properties. */
+.thin-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-track,
+.thin-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent; /* the thumb is 4px wide, inset in a 10px gutter */
+  border-radius: 999px;
+  background: var(--scroll-thumb) padding-box;
+}
+.thin-scroll::-webkit-scrollbar-thumb:hover,
+.thin-scroll::-webkit-scrollbar-thumb:active {
+  border-width: 2px; /* 6px under the pointer, easier to grab */
+  background: var(--scroll-thumb-hover) padding-box;
+}
+.thin-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+

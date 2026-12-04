@@ -50,6 +50,12 @@ UI structure:
   `min(100%, Npx × var(--zoom))`; `--zoom` is set on the preview's `.md-body` (1 elsewhere). The user chose a low-profile slider (like
   ReUI's) over − / dropdown / +. **Sliders go through `components/ui/UiSlider.vue`** (hairline track, filled
   part, small round thumb, value beside it, tokens only).
+  **Scrollbars are minimal** (like shadcn's scroll area; the user's pick): `.thin-scroll` in `vars.css` — a 10px
+  gutter, 4px rounded thumb (6px under the pointer), no track or arrows, `--scroll-thumb*` tokens; native
+  scrolling. On the contents list, editor and preview. Chromium uses the `::-webkit-scrollbar` parts (only while
+  `scrollbar-width` / `scrollbar-color` are unset on that element); Firefox gets those standard properties. The
+  find ticks sit in that 10px gutter. Playwright hides scrollbars by default — launch with
+  `ignoreDefaultArgs: ['--hide-scrollbars']` to see them.
   **Find / replace** (`FindBar.vue` + `lib/find.ts`, tested): Ctrl/⌘+F opens the bar over the editor and Ctrl/⌘+H
   (or ⌘⌥F — ⌘H hides the app on a Mac) opens it with replace — both instead of the browser's own (App.vue routes
   the keys to `openFind`). Match case / whole word / regex toggles, "n of N", Enter / Shift+Enter, Esc closes
