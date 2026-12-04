@@ -34,6 +34,8 @@ const LAYOUT_KEY = 'md-editor:layout'
 interface Layout {
   /** The contents panel, left of the editor (collapsed to a rail by default). */
   contents?: boolean
+  /** Its width in px, when open (dragged on the divider beside it). */
+  contentsWidth?: number
   editor: boolean
   preview: boolean
   split: number // editor's share of the width, 0.2 – 0.8
@@ -78,7 +80,7 @@ const both = computed(() => layout.value.editor && layout.value.preview)
 const gridColumns = computed(() => {
   const l = layout.value
   // The contents panel (or its rail) and a gap come first.
-  const contents = `${l.contents ? 'var(--contents-w)' : 'var(--rail)'} 0.5rem `
+  const contents = `${l.contents ? `${l.contentsWidth ?? CONTENTS_DEFAULT}px` : 'var(--rail)'} 0.5rem `
   if (both.value) return contents + `minmax(0, ${l.split}fr) auto minmax(0, ${1 - l.split}fr)`
   return contents + (l.editor ? 'minmax(0, 1fr) auto var(--rail)' : 'var(--rail) auto minmax(0, 1fr)')
 })
@@ -253,6 +255,39 @@ watch([textarea, preview], ([ta, pv], [oldTa, oldPv]) => {
 // Every heading, nested under the nearest higher-level one. Clicking a heading
 // scrolls the editor so its line is the top line (where the first line sits at
 // the very top), with the cursor at its start; the preview follows as usual.
+
+const CONTENTS_DEFAULT = 224 // px, 14rem
+const contentsPane = ref<HTMLElement>()
+const contentsDragging = ref(false)
+
+/** The narrowest the panel may get: room for its header — the title and the collapse button. */
+function contentsMin(): number {
+  const head = contentsPane.value?.querySelector<HTMLElement>('.pane-head')
+  if (!head) return 120
+  const cs = getComputedStyle(head)
+  const title = head.querySelector<HTMLElement>('.pane-title')
+  const btn = head.querySelector<HTMLElement>('.ui-btn')
+  const gaps = (parseFloat(cs.columnGap) || 0) * Math.max(0, head.children.length - 1)
+  return Math.ceil(
+    parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (title?.scrollWidth ?? 0) + gaps + (btn?.offsetWidth ?? 0) + 4, // + the pane's border, rounding
+  )
+}
+const contentsMax = () => Math.max(contentsMin(), Math.round(window.innerWidth * 0.4))
+const clampContents = (w: number) => Math.min(contentsMax(), Math.max(contentsMin(), Math.round(w)))
+
+function startContentsDrag(e: PointerEvent) {
+  contentsDragging.value = true
+  ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onContentsDrag(e: PointerEvent) {
+  const pane = contentsPane.value
+  if (!contentsDragging.value || !pane) return
+  layout.value.contentsWidth = clampContents(e.clientX - pane.getBoundingClientRect().left)
+}
+// A width saved on a wider window (or before the minimum existed) is brought back in range on open.
+watch(contentsPane, (el) => {
+  if (el) layout.value.contentsWidth = clampContents(layout.value.contentsWidth ?? CONTENTS_DEFAULT)
+})
 
 const tocList = computed(() => (layout.value.contents ? tocRows(tocTree(headingsOf(props.tab.content))) : []))
 
@@ -446,14 +481,14 @@ onBeforeUnmount(endDrag)
     <div
       ref="root"
       class="panes"
-      :class="{ dragging, 'editor-closed': !layout.editor, 'preview-closed': !layout.preview }"
+      :class="{ dragging: dragging || contentsDragging, 'editor-closed': !layout.editor, 'preview-closed': !layout.preview }"
       :style="{ '--cols': gridColumns }"
     >
       <!-- Contents -->
-      <div v-if="layout.contents" class="pane contents-pane">
+      <div v-if="layout.contents" ref="contentsPane" class="pane contents-pane">
         <header class="pane-head">
           <span class="pane-title">Contents</span>
-          <span class="pane-meta">{{ tocList.length || '' }}</span>
+          <span class="pane-meta" />
           <UiButton size="compact" :icon-left="PanelLeftClose" aria-label="Collapse contents" title="Collapse contents" @click="toggleContents" />
         </header>
         <ContentsPanel :rows="tocList" @go="goToLine" />
@@ -462,7 +497,20 @@ onBeforeUnmount(endDrag)
         <TableOfContents class="rail-icon" aria-hidden="true" />
         <span class="rail-label">Contents</span>
       </button>
-      <span aria-hidden="true" />
+      <div
+        v-if="layout.contents"
+        class="divider"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize contents"
+        title="Drag to resize · double-click to reset"
+        @pointerdown="startContentsDrag"
+        @pointermove="onContentsDrag"
+        @pointerup="contentsDragging = false"
+        @pointercancel="contentsDragging = false"
+        @dblclick="layout.contentsWidth = CONTENTS_DEFAULT"
+      />
+      <span v-else aria-hidden="true" />
 
       <!-- Editor -->
       <div v-if="layout.editor" class="pane editor-pane">
@@ -810,7 +858,6 @@ onBeforeUnmount(endDrag)
 }
 
 .panes {
-  --contents-w: clamp(10rem, 18vw, 16rem);
 }
 .rail {
   display: flex;

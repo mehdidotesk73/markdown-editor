@@ -26,6 +26,9 @@ UI structure:
   indented with a faint guide line per level. Clicking one makes its line the editor's **top line** (scrollTop =
   that line's measured top − the editor's top padding) with the cursor at its start; the preview follows.
   Its rows are plain text links (an outline, not chrome), so they're styled in place rather than `UiButton`s.
+  **Resizable** on the divider beside it (`layout.contentsWidth`, px, default 224; double-click resets): never
+  narrower than its header needs — title + collapse button, measured (`contentsMin`) — nor wider than 40% of
+  the window. No heading count in the header (the user found it unclear).
   The grid's first two tracks are the contents column and a gap, so the editor ⇄ preview divider measures across
   the two panes only.
 - **Workspace** (`Workspace.vue`) — markdown source (left) and rendered preview (right),
