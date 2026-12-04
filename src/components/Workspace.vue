@@ -16,6 +16,7 @@ import { previewZoom, ZOOM, DEFAULT_ZOOM } from '../lib/previewZoom'
 import { findMatches, matchFrom, stepMatch, replacementAt, replaceAll, type FindOptions } from '../lib/find'
 import FindBar from './FindBar.vue'
 import ContentsPanel from './ContentsPanel.vue'
+import { vJumpScroll } from '../lib/jumpScroll'
 import { headingsOf, tocTree, tocRows } from '../lib/toc'
 import UiSlider from './ui/UiSlider.vue'
 import { useFocusShadow } from '../lib/focus/useFocusShadow'
@@ -554,6 +555,7 @@ onBeforeUnmount(endDrag)
         />
         <textarea
           ref="textarea"
+          v-jump-scroll
           class="source thin-scroll"
           :value="tab.content"
           spellcheck="true"
@@ -616,6 +618,7 @@ onBeforeUnmount(endDrag)
         </header>
         <div
           ref="preview"
+          v-jump-scroll
           class="preview-scroll thin-scroll"
           tabindex="-1"
           @scroll="onPreviewScroll"

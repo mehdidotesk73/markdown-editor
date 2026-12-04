@@ -404,7 +404,7 @@ look wrong in a shot taken <0.25 s later. Wait out the transition before judging
 
 ### v0.19.0 — 2026-12-04
 - **Added:** A Contents panel left of the editor, collapsed to a rail by default: every heading (read from the same tree the preview renders), nested under the nearest higher-level heading, with guide lines. Clicking a heading makes its line the editor's top line, cursor at its start; the preview follows. Resizable on the divider beside it: no narrower than its header (measured), no wider than 40% of the window, remembered, double-click resets; the heading count in its header was dropped (the user found it unclear)
-- **Changed:** Minimal scrollbars on the contents list, editor and preview (the user pointed to shadcn's scroll area): a slim rounded thumb, no track or arrows, native scrolling
+- **Changed:** Minimal scrollbars on the contents list, editor and preview (the user pointed to shadcn's scroll area): a slim rounded thumb, no track or arrows, native scrolling. A click anywhere on the bar jumps there and a held press drags from there (the user's request — native bars page one screen per click); thumb drags are handled the same way, since a textarea's own thumb drag jumped to the top in Chromium
 - **Fixed in passing:** the editor ⇄ preview divider measured its split across the whole pane area; with a column to the left it now measures across the two panes only
 
 ### v0.18.0 — 2026-12-02

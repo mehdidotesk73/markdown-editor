@@ -53,7 +53,10 @@ UI structure:
   **Scrollbars are minimal** (like shadcn's scroll area; the user's pick): `.thin-scroll` in `vars.css` — a 10px
   gutter, 4px rounded thumb (6px under the pointer), no track or arrows, `--scroll-thumb*` tokens; native
   scrolling. On the contents list, editor and preview. Chromium uses the `::-webkit-scrollbar` parts (only while
-  `scrollbar-width` / `scrollbar-color` are unset on that element); Firefox gets those standard properties. The
+  `scrollbar-width` / `scrollbar-color` are unset on that element); Firefox gets those standard properties. **Click-to-jump** (`lib/jumpScroll.ts`, `v-jump-scroll`, tested): a press anywhere on the bar
+  puts the thumb's middle under the pointer and drags it from there; a press on the thumb drags it from the point
+  grabbed. Every press on the bar is handled in code, not by the browser (a textarea's own thumb drag jumped to
+  the top in Chromium; its track paging repeats from `mousedown`, so that's cancelled too). The
   find ticks sit in that 10px gutter. Playwright hides scrollbars by default — launch with
   `ignoreDefaultArgs: ['--hide-scrollbars']` to see them.
   **Find / replace** (`FindBar.vue` + `lib/find.ts`, tested): Ctrl/⌘+F opens the bar over the editor and Ctrl/⌘+H
@@ -317,6 +320,7 @@ src/
     pdfFont.ts             the PDF body font preference (Sans / Serif / Mono)
     previewZoom.ts         the preview's zoom steps + remembered choice (tested)
     toc.ts                 contents panel: headings from the parsed tree, nested by level, flattened with depth (pure; tested)
+    jumpScroll.ts          click-to-jump / drag on the .thin-scroll bars: thumb maths (pure; tested) + v-jump-scroll
     find.ts                find / replace: matches (plain, whole word, regex), stepping, replacements (pure; tested)
     scrollSync.ts          editor ⇄ preview scroll: lines → blocks → word fraction, synced at the middles (pure; tested)
     scrollSyncDom.ts       its measuring: editor line/word boxes (mirror), preview blocks and words (Ranges)

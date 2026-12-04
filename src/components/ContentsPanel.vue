@@ -3,13 +3,14 @@
 // it): every heading, each nested under the nearest higher-level heading above
 // it (lib/toc.ts). Clicking one makes its line the editor's top line.
 import type { TocRow } from '../lib/toc'
+import { vJumpScroll } from '../lib/jumpScroll'
 
 defineProps<{ rows: TocRow[] }>()
 const emit = defineEmits<{ (e: 'go', line: number): void }>()
 </script>
 
 <template>
-    <nav class="contents-scroll thin-scroll" aria-label="Document contents">
+    <nav v-jump-scroll class="contents-scroll thin-scroll" aria-label="Document contents">
       <ul v-if="rows.length" class="toc">
         <li v-for="r in rows" :key="r.line" :style="{ '--depth': r.depth }" :class="[`h${r.level}`, { top: r.depth === 0 }]">
           <button type="button" class="toc-link" :title="`${r.text} (line ${r.line + 1})`" @click="emit('go', r.line)">
