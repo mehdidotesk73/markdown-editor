@@ -18,7 +18,20 @@ A markdown editor for files on **your own computer**. The app runs entirely in y
 - **Find and replace:** **Ctrl+F** (⌘F on a Mac) opens a find bar over the editor; every match is highlighted and marked beside the scrollbar. **Enter** / **Shift+Enter** step through them, and the buttons beside the box match case, whole words only, or a regular expression. **Ctrl+H** (⌘⌥F on a Mac), or the arrow at the left of the bar, opens replace: **Replace** changes the current match and moves to the next, **All** changes every one. **Ctrl+Z** undoes either. **Esc** closes the bar.
 - **Reorder tabs:** drag a tab left or right along the tab bar and drop it where you want it; or select a tab and press **Ctrl+Shift+←** / **→** (⌘ on a Mac). The order is remembered.
 - **Code colours:** name the language after the opening backticks (```` ```python ````, ```` ```typescript ````, `json`, `sql`, `bash` and hundreds more) and the preview colours the code the way VS Code does. The colours for a language download the first time a document uses it; until then the block shows as plain code. The PDF keeps code plain.
-- **Diagrams:** a code block marked `mermaid` (```` ```mermaid ````) is drawn as a diagram — flowcharts, sequence diagrams and the other Mermaid types — in the preview and in the PDF. If the diagram has a mistake, it shows as code with a red edge; **View logs** says what Mermaid didn't understand.
+- **Diagrams:** a code block marked `mermaid` (```` ```mermaid ````) is drawn as a diagram — flowcharts, sequence diagrams and the other Mermaid types — in the preview and in the PDF. If the diagram has a mistake, it shows as code with a red edge; **View logs** says what Mermaid didn't understand. Lines are straight with rounded corners. A diagram can change its own layout with a config block at its top, for example:
+
+  ```
+  ---
+  config:
+    flowchart:
+      rankSpacing: 80    # gap between rows
+      nodeSpacing: 60    # gap between boxes side by side
+      wrappingWidth: 300 # how wide a label grows before wrapping
+      curve: basis       # curved lines instead (also: linear, step)
+  ---
+  ```
+
+  For very large or tangled flowcharts, `layout: elk` (inside `config:`) can route lines more neatly.
 - **Lists** work the standard way, so a file looks the same here, in VS Code and on GitHub. Start lines with `-`, `*`, `+`, `1.` or `1)`. To nest a line under an item, indent it to where the item's text starts — press **Tab** (four spaces), which works under every marker. A blank line between items spaces the whole list out like paragraphs.
 - **Todos:** `- [ ] task` / `- [x] done`. A numbered todo keeps its number: `3. [x] Report` shows as 3. ☑ Report.
 - **Labelled bullets:** start a bullet with a label in braces to show it as the marker: `- {1.1} Goals`, `- {a)} Option`. Elsewhere (GitHub, VS Code) it reads as • {1.1} Goals.

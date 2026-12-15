@@ -41,6 +41,12 @@ export function renderMermaid(source: string, style: DiagramStyle): Promise<stri
       htmlLabels: false,
       // Classic look: flat boxes. The newer look's drop shadows don't survive the PDF.
       look: 'classic',
+      // Dagre, not Mermaid 12's default ELK: it lays diagrams out like VS Code and the
+      // other common renderers, and honours rankSpacing / nodeSpacing (ELK ignores them).
+      // Lines are straight with rounded corners. A diagram's own config overrides both
+      // (e.g. `layout: elk` for a large, tangled graph; `curve: basis` for curves).
+      layout: 'dagre',
+      flowchart: { curve: 'rounded' },
       theme: 'base',
       fontFamily: style.font,
       themeVariables: {

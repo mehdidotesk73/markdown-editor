@@ -135,7 +135,10 @@ How files work (see `src/lib/fileAccess.ts`, `src/lib/useTabs.ts`):
   labels (that DejaVu face is loaded into the page so Mermaid measures with it), then flattens
   Mermaid's `<style>` sheet onto each element — the PDF's SVG renderer ignores sheets — read all
   first, then write (stripping a parent's class early turned boxes black). `htmlLabels: false`
-  and the classic look keep it PDF-safe. In the PDF a diagram may fill a page less room for its heading
+  and the classic look keep it PDF-safe. **Layout is dagre with `curve: 'rounded'`** (straight lines, rounded
+  corners) — not Mermaid 12's default ELK, which ignores `rankSpacing` / `nodeSpacing` and lays diagrams out unlike
+  VS Code and other renderers (the user's choice). A diagram's own config overrides either (`layout: elk` for big,
+  tangled graphs; `flowchart: curve: basis` for curves). In the PDF a diagram may fill a page less room for its heading
   (`DIAGRAM_HEADROOM`); headings keep with what follows (the hook ignores pdfmake's footer node by id). A source that doesn't parse stays as code (red edge).
 - **Markdown rendering: one structural renderer, `src/lib/md/`** (written from scratch, DOM-free): the
   CommonMark block algorithm (`blocks.ts`: each line matched against the stack of open containers, then

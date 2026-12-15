@@ -402,6 +402,10 @@ look wrong in a shot taken <0.25 s later. Wait out the transition before judging
 
 ## Version History
 
+### v0.20.0 — 2026-12-15
+- **Changed:** Mermaid diagrams lay out with dagre and straight lines with rounded corners (`curve: rounded`), the user's pick. Mermaid 12 (what the app ships) made ELK the default, and ELK ignores `rankSpacing` / `nodeSpacing` — the user found those did nothing in Markdown Lab while VS Code (older Mermaid, dagre) honoured them. Measured: with ELK, rankSpacing 10 and 150 both gave the same 246px-tall diagram; with dagre, 186px vs 466px. A diagram can still ask for `layout: elk` or another `curve` in its own config
+- **Lesson:** check which Mermaid version and layout engine other renderers use before assuming a config option is broken in ours — the same option can be ignored by one engine and honoured by another
+
 ### v0.19.0 — 2026-12-04
 - **Added:** A Contents panel left of the editor, collapsed to a rail by default: every heading (read from the same tree the preview renders), nested under the nearest higher-level heading, with guide lines. Clicking a heading makes its line the editor's top line, cursor at its start; the preview follows. Resizable on the divider beside it: no narrower than its header (measured), no wider than 40% of the window, remembered, double-click resets; the heading count in its header was dropped (the user found it unclear)
 - **Changed:** Minimal scrollbars on the contents list, editor and preview (the user pointed to shadcn's scroll area): a slim rounded thumb, no track or arrows, native scrolling. A click anywhere on the bar jumps there and a held press drags from there (the user's request — native bars page one screen per click); thumb drags are handled the same way, since a textarea's own thumb drag jumped to the top in Chromium
