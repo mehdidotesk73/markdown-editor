@@ -20,6 +20,7 @@ import {
   Sun,
 } from '@lucide/vue'
 import UiButton from './components/ui/UiButton.vue'
+import UiSwitch from './components/ui/UiSwitch.vue'
 import { debugState, logDebug, logAsText } from './debug'
 import { setupPWAUpdates } from './pwa'
 import { useVersionCheck } from './lib/useVersionCheck'
@@ -296,18 +297,12 @@ const helpDoc = ref('overview')
             >
               {{ f.label }}
             </UiButton>
-            <span class="pop-menu-title">Contents</span>
-            <UiButton
-              size="compact"
-              role="menuitemcheckbox"
-              class="pop-option"
-              :active="pdfContents"
-              :aria-checked="pdfContents"
+            <span class="pop-menu-sep" aria-hidden="true" />
+            <UiSwitch
+              v-model="pdfContents"
+              label="Contents page"
               title="Start the PDF with a page listing the headings and their page numbers, each linked (needs two or more headings)"
-              @click="pdfContents = !pdfContents"
-            >
-              Contents page
-            </UiButton>
+            />
           </div>
         </div>
       </div>
@@ -549,6 +544,11 @@ const helpDoc = ref('overview')
 }
 .pop-option {
   justify-content: flex-start;
+}
+.pop-menu-sep {
+  height: 1px;
+  margin: 0.15rem 0;
+  background: var(--border);
 }
 .theme-menu {
   min-width: 13rem;

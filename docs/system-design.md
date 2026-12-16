@@ -85,7 +85,7 @@ markdown ─ lexMarkdown() ─▶ tokens ─┬─ walk: display math, images, i
 - **Bookmarks** (`bookmarksOf`): `buildDocument(…, { bookmarks: true })` (the export always passes it) reads
   the headings with `headingsIn` + `tocTree` from `lib/toc` — the same nesting as the Contents panel, one
   source for both. Each heading gets `id: heading-N` plus `outline` / `outlineParentId` / `outlineText`
-  (pdfmake 0.3's PDF outline, nested by parent). **Contents page** (optional: `buildDocument(…, { contentsPage })`, toggle `pdfContents` in `lib/pdfFont.ts`,
+  (pdfmake 0.3's PDF outline, nested by parent). **Contents page** (optional: `buildDocument(…, { contentsPage })`, toggle `pdfContents` in `lib/pdfFont.ts` — a `UiSwitch` in the PDF menu,
   localStorage `md-editor:pdf-contents-page`, off by default): `contentsPage(rows)` — a stack of rows, each `columns` of
   the linked text (`linkToDestination`, indented 14 pt per depth, top level bold) and a `pageReference` for its
   page number, ending `pageBreak: 'after'`; only with two or more headings. Off by

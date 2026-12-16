@@ -49,7 +49,9 @@ UI structure:
   16px text (em inside the SVG can't follow), so `scaleWithText` (`diagram.ts`) rewrites their size as
   `min(100%, Npx × var(--zoom))`; `--zoom` is set on the preview's `.md-body` (1 elsewhere). The user chose a low-profile slider (like
   ReUI's) over − / dropdown / +. **Sliders go through `components/ui/UiSlider.vue`** (hairline track, filled
-  part, small round thumb, value beside it, tokens only).
+  part, small round thumb, value beside it, tokens only). **On/off settings go through `components/ui/UiSwitch.vue`**
+  (a pill switch with its label beside it, like daisyUI's toggle — the user's pick over a highlighted button; a
+  checkbox with `role="switch"`; on = the main-action fill).
   **Scrollbars are minimal** (like shadcn's scroll area; the user's pick): `.thin-scroll` in `vars.css` — a 10px
   gutter, 4px rounded thumb (6px under the pointer), no track or arrows, `--scroll-thumb*` tokens; native
   scrolling. On the contents list, editor and preview. Chromium uses the `::-webkit-scrollbar` parts (only while
@@ -348,6 +350,7 @@ src/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal
     ui/UiButton.vue        the app's button (sizes, tones, Lucide icons left/right)
     ui/UiSlider.vue        the app's slider: low profile, value shown beside it
+    ui/UiSwitch.vue        the app's on/off switch: pill track, sliding knob, label beside it
   styles/
     vars.css               base tokens (:root) + one [data-theme] block per look
     markdown.css           rendered-markdown styles (.md-body) for preview + Help
