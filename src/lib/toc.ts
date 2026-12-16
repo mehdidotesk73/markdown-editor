@@ -19,12 +19,17 @@ export interface TocNode extends Heading {
 
 /** Every heading, in document order (inside quotes and lists too). */
 export function headingsOf(md: string): Heading[] {
+  return headingsIn(parse(md))
+}
+
+/** The same, from an already-parsed tree (the PDF export's contents page reads this). */
+export function headingsIn(doc: Block): Heading[] {
   const out: Heading[] = []
   const walk = (b: Block) => {
     if (b.type === 'heading') out.push({ level: b.level, text: plainText(b.inlines).trim() || '(empty heading)', line: b.startLine - 1 })
     b.children.forEach(walk)
   }
-  walk(parse(md))
+  walk(doc)
   return out
 }
 

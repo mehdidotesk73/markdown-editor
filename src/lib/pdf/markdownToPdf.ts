@@ -1,4 +1,5 @@
 import { plainText, type Block, type Inline } from '../md/ast'
+import { headingsIn, tocTree, type TocNode } from '../toc'
 
 // The document tree (lib/md — the same tree the preview renders) → a pdfmake
 // document. pdfmake lays out real text, so the PDF is selectable and
@@ -32,6 +33,14 @@ export interface PdfAssets {
   diagrams?: Map<string, { svg: string; width: number; height: number }>
   /** Set by buildDocument: the body font, which diagram labels fall back to. */
   bodyFont?: PdfFont
+  /** Set by buildDocument when the PDF gets contents: each heading's link target and bookmark, by its start line. */
+  headingRefs?: Map<number, HeadingRef>
+}
+
+/** A heading's destination id, and the id of the heading it nests under (for the bookmark tree). */
+export interface HeadingRef {
+  id: string
+  parent?: string
 }
 
 /** A1: a ```mermaid block (exactly) is drawn as a diagram. */
@@ -179,7 +188,16 @@ function sidebar(stack: Content[], width: number, color: string, textColor?: str
 function block(b: Block, a: PdfAssets, width: number): Content | null {
   switch (b.type) {
     case 'heading': {
-      const head = { text: inline(b.inlines, a), style: `h${b.level}`, headlineLevel: b.level, ml: 'heading' }
+      const ref = a.headingRefs?.get(b.startLine - 1)
+      const head = {
+        text: inline(b.inlines, a),
+        style: `h${b.level}`,
+        headlineLevel: b.level,
+        ml: 'heading',
+        // With contents: a link target for its contents row, and a bookmark in
+        // the PDF viewer's sidebar, nested as the contents panel nests it.
+        ...(ref ? { id: ref.id, outline: true, outlineParentId: ref.parent, outlineText: plainText(b.inlines).trim() || '(empty heading)' } : {}),
+      }
       // h1/h2 carry a rule beneath, like the preview.
       return b.level <= 2 ? [head, { ...(rule(width, C.border, [0, 0, 0, 8]) as object), ml: 'rule' }] : head
     }
@@ -488,6 +506,66 @@ const DIAGRAM_HEADROOM = 64
 /** The body font of the PDF (code always uses Mono). */
 export type PdfFont = 'Sans' | 'Serif' | 'Mono'
 
+/** One row of the contents page: a heading, how deep it nests, and its destination id. */
+export interface ContentsRow {
+  text: string
+  depth: number
+  id: string
+}
+
+/**
+ * The contents, as the app's contents panel shows them: every heading (setext
+ * too, inside quotes and lists too), each nested under the nearest heading
+ * above it with a smaller level. Each gets a destination id, and the id of
+ * the heading it nests under.
+ */
+export function contentsOf(doc: Block): { rows: ContentsRow[]; refs: Map<number, HeadingRef> } {
+  const rows: ContentsRow[] = []
+  const refs = new Map<number, HeadingRef>()
+  const walk = (nodes: TocNode[], depth: number, parent?: string) => {
+    for (const n of nodes) {
+      const id = `heading-${rows.length + 1}`
+      rows.push({ text: n.text, depth, id })
+      refs.set(n.line, { id, parent })
+      walk(n.children, depth + 1, id)
+    }
+  }
+  walk(tocTree(headingsIn(doc)), 0)
+  return { rows, refs }
+}
+
+/** Indent per nesting level on the contents page, in pt. */
+const CONTENTS_INDENT = 14
+
+/** The contents page: a title, then one linked row per heading with its page number; the document starts on the next page. */
+function contentsPage(rows: ContentsRow[]): Content {
+  return {
+    stack: [
+      { text: 'Contents', style: 'h1', ml: 'contents-title' },
+      { ...(rule(CONTENT_WIDTH, C.border, [0, 0, 0, 10]) as object), ml: 'rule' },
+      ...rows.map((r) => ({
+        columns: [
+          { text: r.text, linkToDestination: r.id, bold: r.depth === 0, margin: [r.depth * CONTENTS_INDENT, 0, 0, 0] },
+          { pageReference: r.id, width: 'auto', alignment: 'right', color: C.muted },
+        ],
+        columnGap: 12,
+        margin: [0, r.depth === 0 ? 6 : 2, 0, 0],
+        ml: 'contents-row',
+      })),
+    ],
+    pageBreak: 'after',
+    ml: 'contents',
+  }
+}
+
+export interface BuildOptions {
+  /**
+   * Add contents: a contents page up front (when there are two or more
+   * headings) and the same tree as bookmarks in the PDF viewer's sidebar.
+   */
+  contents?: boolean
+}
+
 /** Build the full pdfmake document definition. */
 export function buildDocument(
   doc: Block,
@@ -495,14 +573,18 @@ export function buildDocument(
   a: PdfAssets,
   font: PdfFont = 'Sans',
   codeTint?: CodeTint,
+  opts: BuildOptions = {},
 ): Record<string, unknown> {
   a.codeTint = codeTint
   a.bodyFont = font
+  const contents = opts.contents ? contentsOf(doc) : null
+  a.headingRefs = contents?.refs
+  const body = blocks(doc.children, a, CONTENT_WIDTH)
   return {
     info: { title },
     pageSize: 'A4',
     pageMargins: [...PAGE.margins],
-    content: blocks(doc.children, a, CONTENT_WIDTH),
+    content: contents && contents.rows.length >= 2 ? [contentsPage(contents.rows), ...body] : body,
     styles,
     defaultStyle: { font, fontSize: BASE_SIZE, lineHeight: 1.32, color: C.text },
     footer: (page: number, pages: number) =>

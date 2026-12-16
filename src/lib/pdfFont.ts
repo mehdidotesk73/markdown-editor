@@ -30,3 +30,25 @@ watch(pdfFont, (v) => {
     /* storage blocked */
   }
 })
+
+// Whether the PDF gets contents: a contents page up front (two or more
+// headings) and bookmarks in the viewer's sidebar. On unless turned off.
+const CONTENTS_KEY = 'md-editor:pdf-contents'
+
+function loadContents(): boolean {
+  try {
+    return localStorage.getItem(CONTENTS_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export const pdfContents = ref<boolean>(loadContents())
+
+watch(pdfContents, (v) => {
+  try {
+    localStorage.setItem(CONTENTS_KEY, v ? 'on' : 'off')
+  } catch {
+    /* storage blocked */
+  }
+})
