@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parse } from '../md'
-import { breakLongTokens, buildDocument, contentsOf, pdfCodeTint, CONTENT_WIDTH, PAGE, type Content, type PdfAssets, type RenderedMath } from './markdownToPdf'
+import { breakLongTokens, bookmarksOf, buildDocument, pdfCodeTint, CONTENT_WIDTH, PAGE, type Content, type PdfAssets, type RenderedMath } from './markdownToPdf'
 import { texToUnicode } from './inlineMath'
 import { texToSvg } from './math'
 
@@ -251,50 +251,38 @@ describe('Math handling', () => {
   })
 })
 
-describe('contents', () => {
+describe('bookmarks', () => {
   type N = Node
   const md = '# Intro\n\ntext\n\n### Deep\n\n## Mid\n\nSetext\n======\n\n```\n# not a heading\n```\n'
-  const build = (src: string, contents: boolean) => buildDocument(parse(src), 'Doc', assets(), 'Sans', undefined, { contents }) as N
+  const build = (src: string, bookmarks: boolean) => buildDocument(parse(src), 'Doc', assets(), 'Sans', undefined, { bookmarks }) as N
+  const headings = (n: unknown, out: N[] = []): N[] => {
+    if (Array.isArray(n)) n.forEach((x) => headings(x, out))
+    else if (n && typeof n === 'object') {
+      if ((n as N).ml === 'heading') out.push(n as N)
+      Object.values(n).forEach((x) => headings(x, out))
+    }
+    return out
+  }
 
   it('nests headings as the contents panel does: under the nearest smaller level', () => {
-    const { rows, refs } = contentsOf(parse(md))
-    expect(rows.map((r) => [r.text, r.depth])).toEqual([['Intro', 0], ['Deep', 1], ['Mid', 1], ['Setext', 0]])
-    expect([...refs.values()].map((r) => r.parent)).toEqual([undefined, 'heading-1', 'heading-1', undefined])
+    expect([...bookmarksOf(parse(md)).values()]).toEqual([
+      { id: 'heading-1', parent: undefined },
+      { id: 'heading-2', parent: 'heading-1' },
+      { id: 'heading-3', parent: 'heading-1' },
+      { id: 'heading-4', parent: undefined },
+    ])
   })
 
-  it('puts a contents page first: one linked row per heading, with its page number, then a page break', () => {
-    const content = build(md, true).content as N[]
-    const page = content[0]
-    expect(page.ml).toBe('contents')
-    expect(page.pageBreak).toBe('after')
-    const rows = (page.stack as N[]).filter((n) => n.ml === 'contents-row')
-    expect(rows.map((r) => r.columns[0].linkToDestination)).toEqual(['heading-1', 'heading-2', 'heading-3', 'heading-4'])
-    expect(rows.map((r) => r.columns[1].pageReference)).toEqual(['heading-1', 'heading-2', 'heading-3', 'heading-4'])
-    expect(rows.map((r) => r.columns[0].margin[0])).toEqual([0, 14, 14, 0])
-  })
-
-  it('makes each heading a link target and a bookmark nested under its parent', () => {
-    const heads: N[] = []
-    const walk = (n: unknown) => {
-      if (Array.isArray(n)) n.forEach(walk)
-      else if (n && typeof n === 'object') {
-        if ((n as N).ml === 'heading') heads.push(n as N)
-        Object.values(n).forEach(walk)
-      }
-    }
-    walk((build(md, true).content as N[]).slice(1))
-    expect(heads.map((h) => [h.id, h.outline, h.outlineParentId, h.outlineText])).toEqual([
+  it('makes each heading a bookmark under its parent, and adds no page', () => {
+    const doc = build(md, true)
+    expect(headings(doc.content).map((h) => [h.id, h.outline, h.outlineParentId, h.outlineText])).toEqual([
       ['heading-1', true, undefined, 'Intro'],
       ['heading-2', true, 'heading-1', 'Deep'],
       ['heading-3', true, 'heading-1', 'Mid'],
       ['heading-4', true, undefined, 'Setext'],
     ])
-  })
-
-  it('adds nothing when turned off, and no contents page for fewer than two headings', () => {
-    expect(JSON.stringify(build(md, false))).not.toMatch(/contents|heading-1/)
-    const one = build('# Only\n\ntext', true).content as N[]
-    expect(one[0].ml).not.toBe('contents')
-    expect(JSON.stringify(one)).toMatch(/"outline":true/)
+    const plain = build(md, false)
+    expect((doc.content as N[]).length).toBe((plain.content as N[]).length)
+    expect(JSON.stringify(plain)).not.toMatch(/outline|heading-1/)
   })
 })

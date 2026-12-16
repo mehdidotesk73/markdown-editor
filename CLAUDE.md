@@ -112,8 +112,8 @@ How files work (see `src/lib/fileAccess.ts`, `src/lib/useTabs.ts`):
   in `public/fonts` (pdfmake can't read woff2), chosen because they cover arrows and math
   symbols. Display math → MathJax SVG (`lib/pdf/math.ts`, lazy, only for docs with `$$`); inline
   math → Unicode text (`lib/pdf/inlineMath.ts`), since a PDF text run can't hold an image.
-  **Contents:** a contents page up front + PDF bookmarks, nested as the Contents panel (same `lib/toc` tree; `contentsOf`),
-  each row linked with its page number; **Contents page** toggle in the PDF menu (`pdfContents`, on by default).
+  **Bookmarks:** the viewer's sidebar contents, nested as the Contents panel (same `lib/toc` tree; `bookmarksOf`). No
+  contents page inside the PDF — the user didn't want one.
   Code blocks are a tinted table whose tint is derived from the current look (`pdfCodeTint`, settings
   in `CODE_TINT`, chosen by the user in the Code Tint Tuner, claude.ai/artifact/6tQDbYREFcXJXwHm7JyPUw:
   the preview's `--paper-code-bg` hue, saturation ×1.3, fill lightness 91%, edge 65%, grey looks up to

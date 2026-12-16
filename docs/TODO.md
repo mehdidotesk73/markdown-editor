@@ -4,12 +4,11 @@ Track feature development, improvements, and known issues here. Move completed w
 
 ## Done
 
-### v0.21.0 — PDF contents (2026-12-16)
+### v0.21.0 — PDF bookmarks (2026-12-16)
 
-Exported PDFs open with a contents page that mirrors the app's Contents panel (same nesting, from
-`lib/toc`): each heading with its page number, linked to it. The viewer's bookmarks follow the same
-tree. `contentsOf()` + `buildDocument(…, { contents })` in `pdf/markdownToPdf.ts`; the toggle is
-`pdfContents` in `lib/pdfFont.ts`. Checked by a real-render test (`tests/conformance/pdfContents.test.ts`).
+Exported PDFs carry bookmarks — the contents a PDF viewer shows in its sidebar — nested like the
+app's Contents panel (same `lib/toc` tree). `bookmarksOf()` + `buildDocument(…, { bookmarks })` in
+`pdf/markdownToPdf.ts`; checked by a real-render test (`tests/conformance/pdfBookmarks.test.ts`).
 
 ### v0.1.0 — Markdown editor (2026-11-05)
 

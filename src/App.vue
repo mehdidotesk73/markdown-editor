@@ -26,7 +26,7 @@ import { useVersionCheck } from './lib/useVersionCheck'
 import { useTabs, isDirty } from './lib/useTabs'
 import { supportsFileSystemAccess, errorText } from './lib/fileAccess'
 import { exportMarkdownToPdf } from './lib/exportPdf'
-import { pdfFont, pdfContents, PDF_FONTS } from './lib/pdfFont'
+import { pdfFont, PDF_FONTS } from './lib/pdfFont'
 import type { PdfFont } from './lib/pdf/markdownToPdf'
 import { useTheme } from './lib/useTheme'
 import { THEMES } from './lib/themes'
@@ -147,9 +147,9 @@ async function onExport() {
   exporting.value = true
   const name = active.value.name
   const started = performance.now()
-  logDebug(`Export PDF: building ${name} (${pdfFont.value}${pdfContents.value ? ', with contents' : ''})…`)
+  logDebug(`Export PDF: building ${name} (${pdfFont.value})…`)
   try {
-    const r = await exportMarkdownToPdf(active.value.content, name, pdfFont.value, pdfContents.value)
+    const r = await exportMarkdownToPdf(active.value.content, name, pdfFont.value)
     const secs = ((performance.now() - started) / 1000).toFixed(1)
     logDebug(`Export PDF: downloaded ${r.name} (${Math.max(1, Math.round(r.bytes / 1024))} KB, ${secs} s)`)
     if (r.missingImages.length) logDebug(`Export PDF: ${r.missingImages.length} image(s) couldn't be loaded, so their alt text is shown: ${r.missingImages.join(', ')}`, 'warn')
@@ -277,11 +277,11 @@ const helpDoc = ref('overview')
             :active="showFontMenu"
             :aria-expanded="showFontMenu"
             aria-haspopup="menu"
-            :aria-label="`PDF options: ${pdfFont}${pdfContents ? ', contents page' : ''}. Change`"
-            :title="`PDF: ${pdfFont}${pdfContents ? ', contents page' : ''}`"
+            :aria-label="`PDF font: ${pdfFont}. Choose another`"
+            :title="`PDF font: ${pdfFont}`"
             @click="showFontMenu = !showFontMenu"
           />
-          <div v-if="showFontMenu" class="pop-menu" role="menu" aria-label="PDF options">
+          <div v-if="showFontMenu" class="pop-menu" role="menu" aria-label="PDF font">
             <span class="pop-menu-title">PDF font</span>
             <UiButton
               v-for="f in PDF_FONTS"
@@ -295,18 +295,6 @@ const helpDoc = ref('overview')
               @click="chooseFont(f.value)"
             >
               {{ f.label }}
-            </UiButton>
-            <span class="pop-menu-title">Contents</span>
-            <UiButton
-              size="compact"
-              role="menuitemcheckbox"
-              class="pop-option"
-              :active="pdfContents"
-              :aria-checked="pdfContents"
-              title="A contents page up front (two or more headings) and bookmarks in the PDF viewer's sidebar"
-              @click="pdfContents = !pdfContents"
-            >
-              Contents page
             </UiButton>
           </div>
         </div>
