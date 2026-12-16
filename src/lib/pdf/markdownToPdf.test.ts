@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parse } from '../md'
-import { breakLongTokens, buildDocument, pdfCodeTint, CONTENT_WIDTH, PAGE, type Content, type PdfAssets, type RenderedMath } from './markdownToPdf'
+import { breakLongTokens, bookmarksOf, buildDocument, pdfCodeTint, CONTENT_WIDTH, PAGE, type Content, type PdfAssets, type RenderedMath } from './markdownToPdf'
 import { texToUnicode } from './inlineMath'
 import { texToSvg } from './math'
 
@@ -248,5 +248,56 @@ describe('Math handling', () => {
 
   it('reports unrenderable TeX as null instead of throwing', () => {
     expect(texToSvg('\\frac{', 10.5, '#000')).toBeNull()
+  })
+})
+
+describe('bookmarks', () => {
+  type N = Node
+  const md = '# Intro\n\ntext\n\n### Deep\n\n## Mid\n\nSetext\n======\n\n```\n# not a heading\n```\n'
+  const build = (src: string, bookmarks: boolean, contentsPage = false) => buildDocument(parse(src), 'Doc', assets(), 'Sans', undefined, { bookmarks, contentsPage }) as N
+  const headings = (n: unknown, out: N[] = []): N[] => {
+    if (Array.isArray(n)) n.forEach((x) => headings(x, out))
+    else if (n && typeof n === 'object') {
+      if ((n as N).ml === 'heading') out.push(n as N)
+      Object.values(n).forEach((x) => headings(x, out))
+    }
+    return out
+  }
+
+  it('nests headings as the contents panel does: under the nearest smaller level', () => {
+    expect([...bookmarksOf(parse(md)).refs.values()]).toEqual([
+      { id: 'heading-1', parent: undefined },
+      { id: 'heading-2', parent: 'heading-1' },
+      { id: 'heading-3', parent: 'heading-1' },
+      { id: 'heading-4', parent: undefined },
+    ])
+  })
+
+  it('makes each heading a bookmark under its parent, and adds no page', () => {
+    const doc = build(md, true)
+    expect(headings(doc.content).map((h) => [h.id, h.outline, h.outlineParentId, h.outlineText])).toEqual([
+      ['heading-1', true, undefined, 'Intro'],
+      ['heading-2', true, 'heading-1', 'Deep'],
+      ['heading-3', true, 'heading-1', 'Mid'],
+      ['heading-4', true, undefined, 'Setext'],
+    ])
+    const plain = build(md, false)
+    expect((doc.content as N[]).length).toBe((plain.content as N[]).length)
+    expect(JSON.stringify(plain)).not.toMatch(/outline|heading-1/)
+  })
+
+  it('with the contents page on, starts with one linked row per heading, its page number, then a page break', () => {
+    const content = build(md, true, true).content as N[]
+    const page = content[0]
+    expect(page.ml).toBe('contents')
+    expect(page.pageBreak).toBe('after')
+    const rows = (page.stack as N[]).filter((n) => n.ml === 'contents-row')
+    expect(rows.map((r) => [r.columns[0].text, r.columns[0].margin[0]])).toEqual([['Intro', 0], ['Deep', 14], ['Mid', 14], ['Setext', 0]])
+    expect(rows.map((r) => r.columns[0].linkToDestination)).toEqual(['heading-1', 'heading-2', 'heading-3', 'heading-4'])
+    expect(rows.map((r) => r.columns[1].pageReference)).toEqual(['heading-1', 'heading-2', 'heading-3', 'heading-4'])
+  })
+
+  it('leaves the contents page out for fewer than two headings', () => {
+    expect((build('# Only\n\ntext', true, true).content as N[])[0].ml).not.toBe('contents')
   })
 })

@@ -97,7 +97,7 @@ export interface ExportReport {
   failedMath: number
 }
 
-export async function exportMarkdownToPdf(markdown: string, fileName: string, font: PdfFont = 'Sans'): Promise<ExportReport> {
+export async function exportMarkdownToPdf(markdown: string, fileName: string, font: PdfFont = 'Sans', contentsPage = false): Promise<ExportReport> {
   const doc = parse(markdown)
 
   const display = new Set<string>()
@@ -150,7 +150,7 @@ export async function exportMarkdownToPdf(markdown: string, fileName: string, fo
     inlineMath,
   }
   const name = pdfName(fileName)
-  const def = buildDocument(doc, name.replace(/\.pdf$/, ''), assets, font, codeTint)
+  const def = buildDocument(doc, name.replace(/\.pdf$/, ''), assets, font, codeTint, { bookmarks: true, contentsPage })
   // Register only the fonts this export uses, so the others are never downloaded.
   pdfMake.setFonts({ [font]: FONTS[font], Mono: FONTS.Mono })
   const blob: Blob = await pdfMake.createPdf(def).getBlob()

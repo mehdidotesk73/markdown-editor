@@ -30,3 +30,26 @@ watch(pdfFont, (v) => {
     /* storage blocked */
   }
 })
+
+// Whether the PDF starts with a contents page (headings with page numbers,
+// linked). Off unless turned on; the bookmarks in the viewer's sidebar are
+// always there.
+const CONTENTS_KEY = 'md-editor:pdf-contents-page'
+
+function loadContents(): boolean {
+  try {
+    return localStorage.getItem(CONTENTS_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+export const pdfContents = ref<boolean>(loadContents())
+
+watch(pdfContents, (v) => {
+  try {
+    localStorage.setItem(CONTENTS_KEY, v ? 'on' : 'off')
+  } catch {
+    /* storage blocked */
+  }
+})

@@ -4,6 +4,14 @@ Track feature development, improvements, and known issues here. Move completed w
 
 ## Done
 
+### v0.21.0 — PDF bookmarks (2026-12-16)
+
+Exported PDFs carry bookmarks — the contents a PDF viewer shows in its sidebar — nested like the
+app's Contents panel (same `lib/toc` tree). `bookmarksOf()` + `buildDocument(…, { bookmarks })` in
+`pdf/markdownToPdf.ts`. A **Contents page** toggle under the Export PDF dropdown (`pdfContents` in
+`lib/pdfFont.ts`, off by default) adds a page of linked headings with page numbers. Both checked by a
+real-render test (`tests/conformance/pdfBookmarks.test.ts`).
+
 ### v0.1.0 — Markdown editor (2026-11-05)
 
 Scaffolded from the netlify-webapp template and built the editor: tabs linked to local files

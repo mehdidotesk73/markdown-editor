@@ -20,13 +20,14 @@ import {
   Sun,
 } from '@lucide/vue'
 import UiButton from './components/ui/UiButton.vue'
+import UiSwitch from './components/ui/UiSwitch.vue'
 import { debugState, logDebug, logAsText } from './debug'
 import { setupPWAUpdates } from './pwa'
 import { useVersionCheck } from './lib/useVersionCheck'
 import { useTabs, isDirty } from './lib/useTabs'
 import { supportsFileSystemAccess, errorText } from './lib/fileAccess'
 import { exportMarkdownToPdf } from './lib/exportPdf'
-import { pdfFont, PDF_FONTS } from './lib/pdfFont'
+import { pdfFont, pdfContents, PDF_FONTS } from './lib/pdfFont'
 import type { PdfFont } from './lib/pdf/markdownToPdf'
 import { useTheme } from './lib/useTheme'
 import { THEMES } from './lib/themes'
@@ -147,9 +148,9 @@ async function onExport() {
   exporting.value = true
   const name = active.value.name
   const started = performance.now()
-  logDebug(`Export PDF: building ${name} (${pdfFont.value})…`)
+  logDebug(`Export PDF: building ${name} (${pdfFont.value}${pdfContents.value ? ', with a contents page' : ''})…`)
   try {
-    const r = await exportMarkdownToPdf(active.value.content, name, pdfFont.value)
+    const r = await exportMarkdownToPdf(active.value.content, name, pdfFont.value, pdfContents.value)
     const secs = ((performance.now() - started) / 1000).toFixed(1)
     logDebug(`Export PDF: downloaded ${r.name} (${Math.max(1, Math.round(r.bytes / 1024))} KB, ${secs} s)`)
     if (r.missingImages.length) logDebug(`Export PDF: ${r.missingImages.length} image(s) couldn't be loaded, so their alt text is shown: ${r.missingImages.join(', ')}`, 'warn')
@@ -277,11 +278,11 @@ const helpDoc = ref('overview')
             :active="showFontMenu"
             :aria-expanded="showFontMenu"
             aria-haspopup="menu"
-            :aria-label="`PDF font: ${pdfFont}. Choose another`"
-            :title="`PDF font: ${pdfFont}`"
+            :aria-label="`PDF options: ${pdfFont}${pdfContents ? ', contents page' : ''}. Change`"
+            :title="`PDF: ${pdfFont}${pdfContents ? ', contents page' : ''}`"
             @click="showFontMenu = !showFontMenu"
           />
-          <div v-if="showFontMenu" class="pop-menu" role="menu" aria-label="PDF font">
+          <div v-if="showFontMenu" class="pop-menu" role="menu" aria-label="PDF options">
             <span class="pop-menu-title">PDF font</span>
             <UiButton
               v-for="f in PDF_FONTS"
@@ -296,6 +297,12 @@ const helpDoc = ref('overview')
             >
               {{ f.label }}
             </UiButton>
+            <span class="pop-menu-sep" aria-hidden="true" />
+            <UiSwitch
+              v-model="pdfContents"
+              label="Contents page"
+              title="Start the PDF with a page listing the headings and their page numbers, each linked (needs two or more headings)"
+            />
           </div>
         </div>
       </div>
@@ -537,6 +544,11 @@ const helpDoc = ref('overview')
 }
 .pop-option {
   justify-content: flex-start;
+}
+.pop-menu-sep {
+  height: 1px;
+  margin: 0.15rem 0;
+  background: var(--border);
 }
 .theme-menu {
   min-width: 13rem;
