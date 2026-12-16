@@ -505,28 +505,63 @@ const DIAGRAM_HEADROOM = 64
 /** The body font of the PDF (code always uses Mono). */
 export type PdfFont = 'Sans' | 'Serif' | 'Mono'
 
+/** One row of the contents page: a heading, how deep it nests, and its id. */
+export interface ContentsRow {
+  text: string
+  depth: number
+  id: string
+}
+
 /**
- * The PDF's bookmarks (the contents in a PDF viewer's sidebar), nested as the
- * app's contents panel nests them: every heading (setext too, inside quotes and
- * lists too) under the nearest heading above it with a smaller level. Each
- * heading gets an id, and the id of the heading it nests under — by its line.
+ * The headings nested as the app's contents panel nests them: every heading
+ * (setext too, inside quotes and lists too) under the nearest heading above it
+ * with a smaller level. Each gets an id and its parent's (for the bookmark
+ * tree, by its line) and a row for the contents page.
  */
-export function bookmarksOf(doc: Block): Map<number, HeadingRef> {
+export function bookmarksOf(doc: Block): { refs: Map<number, HeadingRef>; rows: ContentsRow[] } {
   const refs = new Map<number, HeadingRef>()
-  const walk = (nodes: TocNode[], parent?: string) => {
+  const rows: ContentsRow[] = []
+  const walk = (nodes: TocNode[], depth: number, parent?: string) => {
     for (const n of nodes) {
-      const id = `heading-${refs.size + 1}`
+      const id = `heading-${rows.length + 1}`
       refs.set(n.line, { id, parent })
-      walk(n.children, id)
+      rows.push({ text: n.text, depth, id })
+      walk(n.children, depth + 1, id)
     }
   }
-  walk(tocTree(headingsIn(doc)))
-  return refs
+  walk(tocTree(headingsIn(doc)), 0)
+  return { refs, rows }
+}
+
+/** Indent per nesting level on the contents page, in pt. */
+const CONTENTS_INDENT = 14
+
+/** The contents page: a title, then one linked row per heading with its page number; the document starts on the next page. */
+function contentsPage(rows: ContentsRow[]): Content {
+  return {
+    stack: [
+      { text: 'Contents', style: 'h1', ml: 'contents-title' },
+      { ...(rule(CONTENT_WIDTH, C.border, [0, 0, 0, 10]) as object), ml: 'rule' },
+      ...rows.map((r) => ({
+        columns: [
+          { text: r.text, linkToDestination: r.id, bold: r.depth === 0, margin: [r.depth * CONTENTS_INDENT, 0, 0, 0] },
+          { pageReference: r.id, width: 'auto', alignment: 'right', color: C.muted },
+        ],
+        columnGap: 12,
+        margin: [0, r.depth === 0 ? 6 : 2, 0, 0],
+        ml: 'contents-row',
+      })),
+    ],
+    pageBreak: 'after',
+    ml: 'contents',
+  }
 }
 
 export interface BuildOptions {
   /** Add the headings as PDF bookmarks (the export always does; off for the conformance gates, which merge many documents into one). */
   bookmarks?: boolean
+  /** Start with a contents page (when there are two or more headings): each heading, linked, with its page number. */
+  contentsPage?: boolean
 }
 
 /** Build the full pdfmake document definition. */
@@ -540,12 +575,14 @@ export function buildDocument(
 ): Record<string, unknown> {
   a.codeTint = codeTint
   a.bodyFont = font
-  a.headingRefs = opts.bookmarks ? bookmarksOf(doc) : undefined
+  const marks = opts.bookmarks || opts.contentsPage ? bookmarksOf(doc) : null
+  a.headingRefs = marks?.refs
+  const body = blocks(doc.children, a, CONTENT_WIDTH)
   return {
     info: { title },
     pageSize: 'A4',
     pageMargins: [...PAGE.margins],
-    content: blocks(doc.children, a, CONTENT_WIDTH),
+    content: opts.contentsPage && marks && marks.rows.length >= 2 ? [contentsPage(marks.rows), ...body] : body,
     styles,
     defaultStyle: { font, fontSize: BASE_SIZE, lineHeight: 1.32, color: C.text },
     footer: (page: number, pages: number) =>

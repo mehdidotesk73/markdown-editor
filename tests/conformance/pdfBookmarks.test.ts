@@ -1,6 +1,6 @@
-// The PDF's bookmarks (the contents in a PDF viewer's sidebar), typeset for
-// real by pdfmake and read back with pdf.js: nested as the app's contents
-// panel nests them, each opening the page its heading is on.
+// The PDF's bookmarks (the contents in a PDF viewer's sidebar) and the optional
+// contents page, typeset for real by pdfmake and read back with pdf.js: nested
+// as the app's contents panel nests them, each opening the page its heading is on.
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import { join } from 'node:path'
@@ -19,6 +19,9 @@ type Outline = { title: string; dest: unknown; items: Outline[] }
 const pages: string[] = []
 let outline: Outline[] = []
 const bookmarkPage = new Map<string, number>()
+// With the contents page on:
+const cPages: string[] = []
+const cLinkPages: number[] = []
 
 beforeAll(async () => {
   pdfmake.setFonts({
@@ -42,6 +45,19 @@ beforeAll(async () => {
     }
   }
   await visit(outline)
+
+  const withPage = buildDocument(parse(md), 'contents', { math: new Map(), images: new Map(), inlineMath: (s) => s }, 'Sans', undefined, { bookmarks: true, contentsPage: true })
+  const cpdf = await getDocument({ data: new Uint8Array(await pdfmake.createPdf(withPage).getBuffer()) }).promise
+  for (let p = 1; p <= cpdf.numPages; p++) {
+    const page = await cpdf.getPage(p)
+    cPages.push(((await page.getTextContent()).items as { str: string; hasEOL?: boolean }[]).map((i) => i.str + (i.hasEOL ? '\n' : ' ')).join(''))
+    if (p > 1) continue
+    for (const a of (await page.getAnnotations()) as { subtype: string; dest: unknown }[]) {
+      if (a.subtype !== 'Link') continue
+      const dest = typeof a.dest === 'string' ? await cpdf.getDestination(a.dest) : (a.dest as unknown[])
+      cLinkPages.push((await cpdf.getPageIndex(dest![0] as { num: number; gen: number })) + 1)
+    }
+  }
 })
 
 /** The page a heading is typeset on. */
@@ -63,5 +79,24 @@ describe('PDF bookmarks', () => {
       expect(bookmarkPage.get(t), t).toBe(pageOf(t))
     }
     expect(new Set(bookmarkPage.values()).size).toBeGreaterThan(1)
+  })
+
+  describe('with the contents page on', () => {
+    const cPageOf = (t: string) => cPages.findIndex((p, i) => i > 0 && new RegExp(`^${t}\\s*$`, 'm').test(p)) + 1
+    const TITLES = ['Alpha', 'Bravo', 'Charlie', 'Delta']
+
+    it('starts with the contents page; the document follows on the next page', () => {
+      expect(cPages[0]).toMatch(/^Contents/)
+      expect(cPages[0]).not.toMatch(/Paragraph 0/)
+      expect(cPageOf('Alpha')).toBe(2)
+    })
+
+    it('lists every heading with the page it lands on', () => {
+      for (const t of TITLES) expect(cPages[0], t).toMatch(new RegExp(`${t}\\s+${cPageOf(t)}\\b`))
+    })
+
+    it('links each row (its text and its number) to its heading’s page', () => {
+      expect(cLinkPages).toEqual(TITLES.flatMap((t) => [cPageOf(t), cPageOf(t)]))
+    })
   })
 })

@@ -403,7 +403,7 @@ look wrong in a shot taken <0.25 s later. Wait out the transition before judging
 ## Version History
 
 ### v0.21.0 — 2026-12-16
-- **Added:** PDF bookmarks — the contents in a PDF viewer's sidebar — nested the way the app's Contents panel nests the headings (the same `lib/toc` tree); each opens its heading's page. No contents page inside the PDF (built first, then dropped: the user wanted only the viewer's contents)
+- **Added:** PDF bookmarks — the contents in a PDF viewer's sidebar — nested the way the app's Contents panel nests the headings (the same `lib/toc` tree); each opens its heading's page. Optionally, a **contents page** up front — each heading, indented the same way, with its page number, linked — from a **Contents page** toggle under the Export PDF dropdown, below the fonts (off by default, remembered; left out with fewer than two headings). The user first said they didn't want a contents page — they wanted the viewer's contents — then asked for one as a toggle
 
 ### v0.20.0 — 2026-12-15
 - **Changed:** Mermaid diagrams lay out with dagre and straight lines with rounded corners (`curve: rounded`), the user's pick. Mermaid 12 (what the app ships) made ELK the default, and ELK ignores `rankSpacing` / `nodeSpacing` — the user found those did nothing in Markdown Lab while VS Code (older Mermaid, dagre) honoured them. Measured: with ELK, rankSpacing 10 and 150 both gave the same 246px-tall diagram; with dagre, 186px vs 466px. A diagram can still ask for `layout: elk` or another `curve` in its own config

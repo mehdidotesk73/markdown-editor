@@ -85,10 +85,13 @@ markdown ─ lexMarkdown() ─▶ tokens ─┬─ walk: display math, images, i
 - **Bookmarks** (`bookmarksOf`): `buildDocument(…, { bookmarks: true })` (the export always passes it) reads
   the headings with `headingsIn` + `tocTree` from `lib/toc` — the same nesting as the Contents panel, one
   source for both. Each heading gets `id: heading-N` plus `outline` / `outlineParentId` / `outlineText`
-  (pdfmake 0.3's PDF outline, nested by parent). No contents page in the PDF (the user's choice). Off by
+  (pdfmake 0.3's PDF outline, nested by parent). **Contents page** (optional: `buildDocument(…, { contentsPage })`, toggle `pdfContents` in `lib/pdfFont.ts`,
+  localStorage `md-editor:pdf-contents-page`, off by default): `contentsPage(rows)` — a stack of rows, each `columns` of
+  the linked text (`linkToDestination`, indented 14 pt per depth, top level bold) and a `pageReference` for its
+  page number, ending `pageBreak: 'after'`; only with two or more headings. Off by
   default in `buildDocument`, so the conformance gates — which merge many cases into one PDF and would clash
   on ids — are unchanged. `tests/conformance/pdfBookmarks.test.ts` typesets one for real and reads the
-  bookmark tree and each bookmark's page back with pdf.js.
+  bookmark tree, each bookmark's page, and the contents page's numbers and links back with pdf.js.
 - **Code blocks** (`codeBlock`): a one-cell table tinted from the current look: `exportPdf` reads the preview's `--paper-code-bg` and `pdfCodeTint` applies one uniform filter (`CODE_TINT`, tuned by the user in the Code Tint Tuner artifact): keep the hue, saturation ×1.3 (cap 90%), fill lightness 91%, edge lightness 65% (edge saturation cap 80%), and a "grey depth" that darkens low-saturation looks by up to 1.5% (full at 0 saturation, none from 30%) so grey tints still read. Results: Navy & Brass `#dbe4f5`/`#7398d9`, Graphite `#e3e4e7`/`#9c9fa9`, Midnight `#e1e3eb`/`#9398b5`, Porcelain `#efeae0`/`#c1af89`, Fog `#e0e7ed`/`#8da4bc` (pinned by a test). Earlier, fainter tints failed: `#fffbf4` (~1.5% off white) and a 95.5%-lightness pass both read as white on the user's Windows monitor, Graphite and Midnight worst. Square corners, 10/8pt
   padding, square corners. The table sizes itself, pdfmake wraps lines at spaces, and a long block
   continues onto the next page with its tint. pdfmake can't break inside a word, so
